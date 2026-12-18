@@ -1,1 +1,39 @@
-
+{
+  "schema_version": "1.0.0",
+  "notes": "Only entries with verification_status='verified' and enabled=true are displayed by the application. Verify geographical coverage and current availability from authoritative sources before enabling.",
+  "contacts": [
+    {
+      "service_id": "pk_rescue_1122",
+      "service_name": "Rescue 1122",
+      "contact_number": "1122",
+      "country": "Pakistan",
+      "geographical_coverage": "Regional/Provincial — coverage varies by province and district; verify current coverage before enabling.",
+      "verification_status": "pending_verification",
+      "source_reference": null,
+      "last_verification_date": null,
+      "enabled": false
+    },
+    {
+      "service_id": "pk_edhi_115",
+      "service_name": "Edhi Ambulance Service",
+      "contact_number": "115",
+      "country": "Pakistan",
+      "geographical_coverage": "Selected cities and regions in Pakistan — verify current local availability before enabling.",
+      "verification_status": "pending_verification",
+      "source_reference": null,
+      "last_verification_date": null,
+      "enabled": false
+    },
+    {
+      "service_id": "pk_chhipa_1020",
+      "service_name": "Chhipa Ambulance Service",
+      "contact_number": "1020",
+      "country": "Pakistan",
+      "geographical_coverage": "Primarily Karachi and selected regions — do not assume nationwide coverage; verify before enabling.",
+      "verification_status": "pending_verification",
+      "source_reference": null,
+      "last_verification_date": null,
+      "enabled": false
+    }
+  ]
+}
