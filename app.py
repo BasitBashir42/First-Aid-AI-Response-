@@ -15,6 +15,7 @@ from src.escalation import build_escalation_package
 from src.guidance import clamp_step_index, get_approved_instructions, get_step_by_index
 from src.incident_summary import generate_incident_summary
 from src.language_manager import LanguageManager
+from src.pdf_generator import generate_incident_pdf
 from src.protocol_loader import ProtocolLoader, ProtocolLoadResult
 from src.rules_engine import evaluate_screening
 from src.screening import (
@@ -53,7 +54,7 @@ PROTOCOL_VISUALS: dict[str, dict[str, str]] = {
     "severe_bleeding": {
         "icon": "🩸",
         "accent": "#DC2626",
-        "summary": "Heavy external bleeding, wound pressure, embedded objects, and shock monitoring.",
+        "summary": "Heavy external bleeding, firm pressure, embedded objects, and shock monitoring.",
     },
     "burns_scalds": {
         "icon": "🔥",
@@ -67,103 +68,199 @@ PROTOCOL_VISUALS: dict[str, dict[str, str]] = {
     },
 }
 
+SHORT_COVERAGE_TAGS: dict[str, str] = {
+    "pk_rescue_1122": "Punjab, Sindh & participating districts",
+    "pk_edhi_115": "Major cities across Pakistan",
+    "pk_chhipa_1020": "Karachi & selected Sindh regions",
+}
+
 
 def inject_custom_css() -> None:
-    """Inject clean, accessible healthcare-grade CSS styling."""
+    """Inject modern, accessible healthcare-grade CSS styling."""
     st.markdown(
         """
         <style>
-        /* Layout polish */
+        /* Ensure Streamlit Cloud top toolbar NEVER clips the emergency bar */
         .block-container {
-            padding-top: 1.5rem;
-            padding-bottom: 3rem;
-            max-width: 1120px;
+            padding-top: 3.4rem !important;
+            padding-bottom: 3rem !important;
+            max-width: 1160px;
         }
 
-        /* Emergency Quick-Dial Top Bar */
-        .emergency-bar {
-            background: linear-gradient(90deg, #991B1B 0%, #B91C1C 100%);
+        /* Sidebar Modernization */
+        section[data-testid="stSidebar"] {
+            background-color: #FFFFFF;
+            border-right: 1px solid #E2E8F0;
+        }
+        section[data-testid="stSidebar"] .block-container {
+            padding-top: 1.25rem !important;
+        }
+        section[data-testid="stSidebar"] div.stButton > button {
+            text-align: left;
+            justify-content: flex-start;
+            border-radius: 10px;
+            font-weight: 600;
+            padding: 0.52rem 0.85rem;
+            min-height: 2.55rem;
+            border: 1px solid #E2E8F0;
+            transition: all 0.16s ease;
+        }
+        section[data-testid="stSidebar"] div.stButton > button[kind="secondary"] {
+            background-color: #F8FAFC;
+            color: #1E293B;
+        }
+        section[data-testid="stSidebar"] div.stButton > button[kind="secondary"]:hover {
+            background-color: #F1F5F9;
+            border-color: #0F766E;
+            color: #0F766E;
+        }
+        section[data-testid="stSidebar"] div.stButton > button[kind="primary"] {
+            background: linear-gradient(90deg, #0F766E 0%, #0D9488 100%);
+            color: #FFFFFF;
+            border: 1px solid #0F766E;
+            box-shadow: 0 3px 10px rgba(15, 118, 110, 0.24);
+        }
+
+        .sidebar-brand {
+            background: linear-gradient(135deg, #0F172A 0%, #134E4A 100%);
             color: #FFFFFF;
             border-radius: 14px;
-            padding: 0.9rem 1.2rem;
-            margin-bottom: 1.25rem;
-            box-shadow: 0 4px 14px rgba(185, 28, 28, 0.18);
+            padding: 1rem 1.05rem;
+            margin-bottom: 0.9rem;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
         }
-        .emergency-bar-header {
-            font-size: 0.82rem;
-            font-weight: 700;
-            letter-spacing: 0.06em;
+        .sidebar-brand-title {
+            font-size: 1.05rem;
+            font-weight: 800;
+            margin: 0;
+        }
+        .sidebar-brand-sub {
+            font-size: 0.76rem;
+            color: #99F6E4;
+            margin-top: 0.2rem;
+        }
+        .sidebar-section-label {
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
             text-transform: uppercase;
-            color: #FEE2E2;
-            margin-bottom: 0.55rem;
+            color: #64748B;
+            margin: 0.8rem 0 0.4rem 0.15rem;
         }
-        .emergency-pills {
+        .active-case-pill {
+            background: #ECFDF5;
+            border: 1px solid #A7F3D0;
+            color: #065F46;
+            border-radius: 10px;
+            padding: 0.45rem 0.75rem;
+            font-size: 0.84rem;
+            font-weight: 700;
+            margin-bottom: 0.65rem;
+        }
+
+        /* Emergency Quick-Dial Top Bar (Responsive Grid — Never Clips) */
+        .emergency-bar {
+            background: linear-gradient(100deg, #7F1D1D 0%, #B91C1C 100%);
+            color: #FFFFFF;
+            border-radius: 16px;
+            padding: 1rem 1.25rem;
+            margin-bottom: 1.25rem;
+            box-shadow: 0 6px 18px rgba(185, 28, 28, 0.20);
+        }
+        .emergency-bar-top {
             display: flex;
             flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.4rem;
+            margin-bottom: 0.75rem;
+        }
+        .emergency-bar-title {
+            font-size: 0.86rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #FFFFFF;
+            line-height: 1.35;
+        }
+        .emergency-bar-sub {
+            font-size: 0.76rem;
+            color: #FECACA;
+        }
+        .emergency-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
             gap: 0.65rem;
         }
-        .emergency-pill {
-            background: rgba(255, 255, 255, 0.14);
+        .emergency-card-link {
+            background: rgba(255, 255, 255, 0.13);
             border: 1px solid rgba(255, 255, 255, 0.28);
-            border-radius: 10px;
-            padding: 0.45rem 0.85rem;
+            border-radius: 12px;
+            padding: 0.6rem 0.85rem;
             color: #FFFFFF !important;
             text-decoration: none !important;
-            display: inline-flex;
+            display: flex;
             align-items: center;
-            gap: 0.55rem;
-            transition: background 0.15s ease;
+            justify-content: space-between;
+            gap: 0.6rem;
+            transition: transform 0.12s ease, background 0.15s ease;
         }
-        .emergency-pill:hover {
-            background: rgba(255, 255, 255, 0.24);
+        .emergency-card-link:hover {
+            background: rgba(255, 255, 255, 0.22);
+            transform: translateY(-1px);
         }
-        .emergency-number {
+        .emergency-card-name {
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: #FFFFFF;
+            line-height: 1.25;
+        }
+        .emergency-card-region {
+            font-size: 0.73rem;
+            color: #FEE2E2;
+            margin-top: 0.15rem;
+            line-height: 1.25;
+        }
+        .emergency-dial-badge {
             background: #FFFFFF;
             color: #991B1B;
-            font-weight: 800;
-            font-size: 0.95rem;
-            padding: 0.15rem 0.5rem;
-            border-radius: 6px;
-        }
-        .emergency-name {
-            font-weight: 600;
-            font-size: 0.92rem;
-        }
-        .emergency-bar-note {
-            margin-top: 0.5rem;
-            font-size: 0.78rem;
-            color: #FECACA;
+            font-weight: 900;
+            font-size: 1rem;
+            padding: 0.28rem 0.65rem;
+            border-radius: 8px;
+            white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
         }
 
         /* Hero Banner */
         .hero-card {
             background: linear-gradient(135deg, #0F172A 0%, #0F766E 100%);
             color: #FFFFFF;
-            border-radius: 16px;
-            padding: 1.8rem 2rem;
+            border-radius: 18px;
+            padding: 1.75rem 2rem;
             margin-bottom: 1.4rem;
-            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+            box-shadow: 0 10px 26px rgba(15, 23, 42, 0.13);
         }
         .hero-badge {
             display: inline-block;
             background: rgba(255, 255, 255, 0.16);
             color: #CCFBF1;
-            font-size: 0.75rem;
+            font-size: 0.74rem;
             font-weight: 700;
-            letter-spacing: 0.05em;
+            letter-spacing: 0.06em;
             text-transform: uppercase;
-            padding: 0.25rem 0.7rem;
+            padding: 0.24rem 0.75rem;
             border-radius: 999px;
             margin-bottom: 0.65rem;
         }
         .hero-title {
-            font-size: 2rem;
+            font-size: 1.95rem;
             font-weight: 800;
             margin: 0 0 0.35rem 0;
             line-height: 1.2;
         }
         .hero-subtitle {
-            font-size: 1.02rem;
+            font-size: 1rem;
             color: #E2E8F0;
             margin: 0;
             max-width: 720px;
@@ -173,18 +270,20 @@ def inject_custom_css() -> None:
         .stepper {
             display: flex;
             flex-wrap: wrap;
-            gap: 0.4rem;
+            align-items: center;
+            gap: 0.45rem;
             margin-bottom: 1.25rem;
-            padding: 0.6rem 0.85rem;
+            padding: 0.65rem 0.9rem;
             background: #FFFFFF;
             border: 1px solid #E2E8F0;
             border-radius: 12px;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
         }
         .stepper-item {
-            font-size: 0.82rem;
+            font-size: 0.81rem;
             font-weight: 600;
             color: #64748B;
-            padding: 0.25rem 0.65rem;
+            padding: 0.28rem 0.72rem;
             border-radius: 999px;
         }
         .stepper-active {
@@ -196,61 +295,123 @@ def inject_custom_css() -> None:
             color: #065F46;
         }
 
-        /* Emergency Scenario Cards */
+        /* Scenario Cards */
         .scenario-card {
             background: #FFFFFF;
             border: 1px solid #E2E8F0;
-            border-radius: 14px;
-            padding: 1.15rem 1.2rem;
-            min-height: 170px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-            margin-bottom: 0.5rem;
+            border-radius: 16px;
+            padding: 1.2rem 1.25rem;
+            min-height: 175px;
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
+            margin-bottom: 0.55rem;
         }
         .scenario-icon {
-            font-size: 1.9rem;
+            font-size: 2rem;
             line-height: 1;
-            margin-bottom: 0.5rem;
+            margin-bottom: 0.55rem;
         }
         .scenario-title {
             font-size: 1.12rem;
-            font-weight: 700;
+            font-weight: 800;
             color: #0F172A;
             margin-bottom: 0.3rem;
         }
         .scenario-desc {
             font-size: 0.88rem;
             color: #475569;
-            line-height: 1.45;
-            margin-bottom: 0.6rem;
+            line-height: 1.48;
+            margin-bottom: 0.65rem;
         }
-
-        /* Status Pills */
         .pill-approved {
             display: inline-block;
             background: #DCFCE7;
             color: #166534;
-            font-size: 0.74rem;
+            font-size: 0.73rem;
             font-weight: 700;
-            padding: 0.18rem 0.6rem;
+            padding: 0.2rem 0.65rem;
             border-radius: 999px;
         }
         .pill-pending {
             display: inline-block;
             background: #FEF3C7;
             color: #92400E;
-            font-size: 0.74rem;
+            font-size: 0.73rem;
             font-weight: 700;
-            padding: 0.18rem 0.6rem;
+            padding: 0.2rem 0.65rem;
             border-radius: 999px;
         }
-        .pill-error {
-            display: inline-block;
+
+        /* Interactive Screening Question Card */
+        .q-card {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-left: 5px solid #94A3B8;
+            border-radius: 14px;
+            padding: 1rem 1.2rem 0.85rem 1.2rem;
+            margin-bottom: 0.45rem;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+        }
+        .q-card-yes {
+            background: #FEF2F2;
+            border-color: #FCA5A5;
+            border-left: 5px solid #DC2626;
+        }
+        .q-card-no {
+            background: #F0FDF4;
+            border-color: #BBF7D0;
+            border-left: 5px solid #16A34A;
+        }
+        .q-top-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.45rem;
+        }
+        .q-num-badge {
+            background: #F1F5F9;
+            color: #0F172A;
+            font-size: 0.74rem;
+            font-weight: 800;
+            padding: 0.18rem 0.6rem;
+            border-radius: 999px;
+            letter-spacing: 0.04em;
+        }
+        .q-status-yes {
             background: #FEE2E2;
             color: #991B1B;
             font-size: 0.74rem;
-            font-weight: 700;
-            padding: 0.18rem 0.6rem;
+            font-weight: 800;
+            padding: 0.18rem 0.65rem;
             border-radius: 999px;
+        }
+        .q-status-no {
+            background: #DCFCE7;
+            color: #166534;
+            font-size: 0.74rem;
+            font-weight: 800;
+            padding: 0.18rem 0.65rem;
+            border-radius: 999px;
+        }
+        .q-status-pending {
+            background: #F1F5F9;
+            color: #64748B;
+            font-size: 0.74rem;
+            font-weight: 700;
+            padding: 0.18rem 0.65rem;
+            border-radius: 999px;
+        }
+        .q-text {
+            font-size: 1.03rem;
+            font-weight: 700;
+            color: #0F172A;
+            line-height: 1.45;
+            margin-bottom: 0.3rem;
+        }
+        .q-help {
+            font-size: 0.85rem;
+            color: #475569;
+            line-height: 1.4;
         }
 
         /* Guidance Step Card */
@@ -258,7 +419,7 @@ def inject_custom_css() -> None:
             background: #FFFFFF;
             border: 1px solid #CBD5E1;
             border-left: 6px solid #0F766E;
-            border-radius: 14px;
+            border-radius: 16px;
             padding: 1.4rem 1.6rem;
             box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
             margin: 0.85rem 0 1rem 0;
@@ -267,11 +428,11 @@ def inject_custom_css() -> None:
             display: inline-block;
             background: #CCFBF1;
             color: #115E59;
-            font-size: 0.76rem;
+            font-size: 0.75rem;
             font-weight: 800;
             letter-spacing: 0.05em;
             text-transform: uppercase;
-            padding: 0.22rem 0.65rem;
+            padding: 0.22rem 0.68rem;
             border-radius: 999px;
             margin-bottom: 0.55rem;
         }
@@ -317,7 +478,7 @@ def inject_custom_css() -> None:
         .escalation-flags {
             color: #7F1D1D;
             font-size: 0.9rem;
-            margin-bottom: 0.55rem;
+            margin-bottom: 0.5rem;
         }
         .escalation-msg {
             color: #450A0A;
@@ -363,16 +524,128 @@ def inject_custom_css() -> None:
             color: #312E81;
         }
 
+        /* Visual Incident Handoff Report Card */
+        .report-card {
+            background: #FFFFFF;
+            border: 1px solid #CBD5E1;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+            margin-bottom: 1rem;
+        }
+        .report-header {
+            background: linear-gradient(120deg, #0F172A 0%, #1E293B 100%);
+            color: #FFFFFF;
+            padding: 1.15rem 1.35rem;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .report-header-title {
+            font-size: 1.08rem;
+            font-weight: 800;
+            margin: 0;
+        }
+        .report-header-meta {
+            font-size: 0.78rem;
+            color: #CBD5E1;
+            margin-top: 0.15rem;
+        }
+        .report-esc-yes {
+            background: #DC2626;
+            color: #FFFFFF;
+            font-size: 0.76rem;
+            font-weight: 800;
+            padding: 0.3rem 0.75rem;
+            border-radius: 999px;
+            letter-spacing: 0.03em;
+        }
+        .report-esc-no {
+            background: #0F766E;
+            color: #FFFFFF;
+            font-size: 0.76rem;
+            font-weight: 800;
+            padding: 0.3rem 0.75rem;
+            border-radius: 999px;
+        }
+        .report-body {
+            padding: 1.2rem 1.35rem;
+        }
+        .report-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+            gap: 0.65rem;
+            margin-bottom: 1rem;
+        }
+        .report-meta-box {
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-radius: 10px;
+            padding: 0.55rem 0.75rem;
+        }
+        .report-meta-label {
+            font-size: 0.71rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #64748B;
+            letter-spacing: 0.04em;
+        }
+        .report-meta-value {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #0F172A;
+            margin-top: 0.15rem;
+        }
+        .report-subhead {
+            font-size: 0.82rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #0F766E;
+            border-bottom: 1px solid #E2E8F0;
+            padding-bottom: 0.3rem;
+            margin: 0.95rem 0 0.55rem 0;
+        }
+        .report-qa-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.45rem 0;
+            border-bottom: 1px dashed #E2E8F0;
+            font-size: 0.88rem;
+            color: #1E293B;
+        }
+        .report-chip-red {
+            display: inline-block;
+            background: #FEE2E2;
+            color: #991B1B;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 0.22rem 0.65rem;
+            border-radius: 999px;
+            margin: 0.18rem 0.3rem 0.18rem 0;
+        }
+        .report-disclaimer {
+            background: #F8FAFC;
+            border-top: 1px solid #E2E8F0;
+            padding: 0.75rem 1.35rem;
+            font-size: 0.78rem;
+            color: #475569;
+        }
+
         /* Architecture Strip Cards */
         .arch-card {
             background: #FFFFFF;
             border: 1px solid #E2E8F0;
             border-radius: 12px;
-            padding: 0.9rem 1rem;
+            padding: 0.95rem 1rem;
             height: 100%;
         }
         .arch-num {
-            font-size: 0.76rem;
+            font-size: 0.74rem;
             font-weight: 800;
             color: #0F766E;
             text-transform: uppercase;
@@ -387,33 +660,14 @@ def inject_custom_css() -> None:
         .arch-desc {
             font-size: 0.84rem;
             color: #475569;
-            line-height: 1.4;
+            line-height: 1.42;
         }
 
-        /* Sidebar Branding */
-        .sidebar-brand {
-            background: #0F172A;
-            color: #FFFFFF;
-            border-radius: 12px;
-            padding: 0.9rem 1rem;
-            margin-bottom: 0.85rem;
-        }
-        .sidebar-brand-title {
-            font-size: 1.05rem;
-            font-weight: 800;
-            margin: 0;
-        }
-        .sidebar-brand-sub {
-            font-size: 0.76rem;
-            color: #94A3B8;
-            margin-top: 0.2rem;
-        }
-
-        /* Make buttons feel crisp and touch-friendly */
-        div.stButton > button {
+        /* Crisp Main Buttons */
+        div.stButton > button, div.stDownloadButton > button {
             border-radius: 10px;
             font-weight: 600;
-            min-height: 2.75rem;
+            min-height: 2.65rem;
         }
         </style>
         """,
@@ -467,7 +721,7 @@ def reset_session() -> None:
 
 
 def select_protocol_and_navigate(protocol_id: str) -> None:
-    """Select an emergency protocol, clear prior protocol state, and move to screening."""
+    """Select an emergency protocol, clear prior state, and move to screening."""
     if st.session_state.get("selected_protocol_id") != protocol_id:
         clear_screening_state(st.session_state)
         st.session_state["evaluation_result"] = None
@@ -488,32 +742,36 @@ def get_selected_protocol_result() -> Optional[ProtocolLoadResult]:
 
 
 def render_emergency_banner(lang: str) -> None:
-    """Render a compact, high-visibility verified emergency quick-dial bar on every screen."""
+    """Render a responsive, non-clipping verified emergency quick-dial bar on every screen."""
     contacts_info = get_verified_enabled_contacts()
     title = html.escape(LANG_MANAGER.get_text("emergency_banner_title", lang))
 
     if contacts_info["has_verified_contacts"]:
-        pills_html: list[str] = []
-        coverage_notes: list[str] = []
+        cards_html: list[str] = []
         for contact in contacts_info["verified_contacts"]:
+            sid = str(contact.get("service_id", ""))
             name = html.escape(str(contact["service_name"]))
             number = html.escape(str(contact["contact_number"]))
-            coverage = html.escape(str(contact["geographical_coverage"]))
-            pills_html.append(
-                f'<a class="emergency-pill" href="tel:{number}" title="{coverage}">'
-                f'<span class="emergency-name">{name}</span>'
-                f'<span class="emergency-number">{number}</span>'
+            full_cov = html.escape(str(contact["geographical_coverage"]))
+            short_cov = html.escape(
+                SHORT_COVERAGE_TAGS.get(sid, str(contact["geographical_coverage"])[:42])
+            )
+            cards_html.append(
+                f'<a class="emergency-card-link" href="tel:{number}" title="{full_cov}">'
+                f'<div><div class="emergency-card-name">{name}</div>'
+                f'<div class="emergency-card-region">{short_cov}</div></div>'
+                f'<div class="emergency-dial-badge">📞 {number}</div>'
                 f"</a>"
             )
-            coverage_notes.append(f"{name}: {coverage}")
 
-        notes_str = " • ".join(coverage_notes)
         st.markdown(
             f"""
             <div class="emergency-bar">
-                <div class="emergency-bar-header">🚨 {title} — Tap to Call Immediately in Life-Threatening Emergencies</div>
-                <div class="emergency-pills">{''.join(pills_html)}</div>
-                <div class="emergency-bar-note">Regional coverage varies: {notes_str}</div>
+                <div class="emergency-bar-top">
+                    <div class="emergency-bar-title">🚨 {title} — Tap a Number to Call Immediately</div>
+                    <div class="emergency-bar-sub">Regional coverage varies by province &amp; district</div>
+                </div>
+                <div class="emergency-grid">{''.join(cards_html)}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -599,7 +857,6 @@ def render_unreviewed_protocol_notice(result: ProtocolLoadResult, lang: str) -> 
     """Fail safely when a selected protocol lacks clinical approval."""
     title = LANG_MANAGER.get_text("protocol_unavailable_title", lang)
     body = LANG_MANAGER.get_text("protocol_unavailable_body", lang)
-
     st.error(f"**{result.name} — {title}**")
     st.write(body)
     st.caption(
@@ -622,15 +879,11 @@ def render_protocol_cards(protocols: list[ProtocolLoadResult], key_prefix: str) 
         )
         if proto_res.is_clinically_approved:
             badge_html = '<span class="pill-approved">✓ Clinically Approved</span>'
-        elif proto_res.status_code == "unreviewed":
-            badge_html = '<span class="pill-pending">⏳ Pending Review</span>'
         else:
-            badge_html = f'<span class="pill-error">Unavailable ({html.escape(proto_res.status_code)})</span>'
+            badge_html = '<span class="pill-pending">⏳ Pending Review</span>'
 
         is_selected = st.session_state.get("selected_protocol_id") == proto_res.protocol_id
-        border_style = (
-            f"border: 2px solid {visual['accent']};" if is_selected else ""
-        )
+        border_style = f"border: 2px solid {visual['accent']};" if is_selected else ""
 
         with cols[idx % len(cols)]:
             st.markdown(
@@ -644,7 +897,7 @@ def render_protocol_cards(protocols: list[ProtocolLoadResult], key_prefix: str) 
                 """,
                 unsafe_allow_html=True,
             )
-            btn_label = f"Selected: {proto_res.name}" if is_selected else f"Start {proto_res.name}"
+            btn_label = f"✓ Active: {proto_res.name}" if is_selected else f"Start {proto_res.name} →"
             if st.button(
                 btn_label,
                 key=f"{key_prefix}_{proto_res.protocol_id}",
@@ -679,7 +932,6 @@ def render_home_section(lang: str) -> None:
 
     st.divider()
 
-    # Compact System Readiness Metrics
     approved_count = sum(1 for p in protocols if p.is_clinically_approved)
     contacts_info = get_verified_enabled_contacts()
     ai_explainer = AIExplainer(app_config=APP_CONFIG)
@@ -726,7 +978,7 @@ def render_selection_section(lang: str) -> None:
 
 
 def render_screening_section(lang: str) -> None:
-    """Section 3: Quick Safety Screening."""
+    """Section 3: Attractive Interactive Quick Safety Screening."""
     st.header(f"🩺 {LANG_MANAGER.get_text('nav_screening', lang)}")
     result = get_selected_protocol_result()
 
@@ -761,73 +1013,138 @@ def render_screening_section(lang: str) -> None:
         return
 
     raw_answers: dict[str, Any] = dict(st.session_state.get(SCREENING_STATE_KEY, {}))
+    answered_count = sum(1 for q in questions if raw_answers.get(q["question_id"]) in ("yes", "no") or (q["type"] != "yes_no" and raw_answers.get(q["question_id"])))
+
+    st.progress(
+        answered_count / len(questions),
+        text=f"Screening Progress: {answered_count} of {len(questions)} answered — Tap Yes or No on each check below",
+    )
 
     for idx, question in enumerate(questions, start=1):
         qid = question["question_id"]
         current_val = raw_answers.get(qid)
-        widget_key = f"screening_{protocol['protocol_id']}_{qid}"
 
-        with st.container(border=True):
-            st.markdown(f"**Question {idx} of {len(questions)}:** {question['text']}")
-            if question.get("help_text"):
-                st.caption(question["help_text"])
+        if current_val == "yes":
+            card_cls = "q-card q-card-yes"
+            status_html = '<span class="q-status-yes">⚠️ Answered: YES</span>'
+        elif current_val == "no":
+            card_cls = "q-card q-card-no"
+            status_html = '<span class="q-status-no">✓ Answered: NO</span>'
+        elif current_val:
+            card_cls = "q-card"
+            status_html = f'<span class="q-status-no">✓ {html.escape(str(current_val).title())}</span>'
+        else:
+            card_cls = "q-card"
+            status_html = '<span class="q-status-pending">• Not answered</span>'
 
-            if question["type"] == "yes_no":
-                options = ["Not answered", "Yes", "No"]
-                default_idx = 1 if current_val == "yes" else (2 if current_val == "no" else 0)
-                choice = st.radio(
-                    "Select answer",
-                    options=options,
-                    index=default_idx,
-                    horizontal=True,
-                    label_visibility="collapsed",
-                    key=widget_key,
+        help_html = (
+            f'<div class="q-help">💡 {html.escape(question["help_text"])}</div>'
+            if question.get("help_text")
+            else ""
+        )
+
+        st.markdown(
+            f"""
+            <div class="{card_cls}">
+                <div class="q-top-row">
+                    <span class="q-num-badge">CHECK {idx} OF {len(questions)}</span>
+                    {status_html}
+                </div>
+                <div class="q-text">{html.escape(question['text'])}</div>
+                {help_html}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        if question["type"] == "yes_no":
+            b1, b2, b3 = st.columns([2, 2, 1.3])
+            if b1.button(
+                "⚠️ Yes",
+                key=f"btn_{protocol['protocol_id']}_{qid}_yes",
+                type="primary" if current_val == "yes" else "secondary",
+                width="stretch",
+            ):
+                raw_answers[qid] = "yes"
+                st.session_state[SCREENING_STATE_KEY] = raw_answers
+                st.session_state["evaluation_result"] = evaluate_screening(
+                    protocol, collect_structured_responses(questions, raw_answers)["answers"]
                 )
-                raw_answers[qid] = None if choice == "Not answered" else choice.lower()
-            else:
-                options = ["Not answered"] + [opt.title() for opt in question["options"]]
-                default_idx = 0
-                if isinstance(current_val, str):
-                    for opt_idx, opt in enumerate(options[1:], start=1):
-                        if opt.lower() == current_val.lower():
-                            default_idx = opt_idx
-                            break
-                choice = st.selectbox(
-                    "Select option",
-                    options=options,
-                    index=default_idx,
-                    label_visibility="collapsed",
-                    key=widget_key,
-                )
-                raw_answers[qid] = None if choice == "Not answered" else choice.lower()
+                st.rerun()
 
-    st.session_state[SCREENING_STATE_KEY] = raw_answers
+            if b2.button(
+                "✓ No",
+                key=f"btn_{protocol['protocol_id']}_{qid}_no",
+                type="primary" if current_val == "no" else "secondary",
+                width="stretch",
+            ):
+                raw_answers[qid] = "no"
+                st.session_state[SCREENING_STATE_KEY] = raw_answers
+                st.session_state["evaluation_result"] = evaluate_screening(
+                    protocol, collect_structured_responses(questions, raw_answers)["answers"]
+                )
+                st.rerun()
+
+            if b3.button(
+                "Clear",
+                key=f"btn_{protocol['protocol_id']}_{qid}_clear",
+                disabled=(current_val is None),
+                width="stretch",
+            ):
+                raw_answers[qid] = None
+                st.session_state[SCREENING_STATE_KEY] = raw_answers
+                st.session_state["evaluation_result"] = evaluate_screening(
+                    protocol, collect_structured_responses(questions, raw_answers)["answers"]
+                )
+                st.rerun()
+        else:
+            options = ["Not answered"] + [opt.title() for opt in question["options"]]
+            default_idx = 0
+            if isinstance(current_val, str):
+                for opt_idx, opt in enumerate(options[1:], start=1):
+                    if opt.lower() == current_val.lower():
+                        default_idx = opt_idx
+                        break
+            choice = st.selectbox(
+                "Select option",
+                options=options,
+                index=default_idx,
+                label_visibility="collapsed",
+                key=f"sel_{protocol['protocol_id']}_{qid}",
+            )
+            raw_answers[qid] = None if choice == "Not answered" else choice.lower()
+            st.session_state[SCREENING_STATE_KEY] = raw_answers
+
+        st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)
+
+    st.divider()
 
     c1, c2 = st.columns([2, 2])
     if c1.button(
-        LANG_MANAGER.get_text("evaluate_btn", lang),
+        f"🔍 {LANG_MANAGER.get_text('evaluate_btn', lang)}",
+        type="secondary",
+        width="stretch",
+    ):
+        structured = collect_structured_responses(questions, raw_answers)
+        st.session_state["evaluation_result"] = evaluate_screening(
+            protocol, structured["answers"]
+        )
+
+    if c2.button(
+        LANG_MANAGER.get_text("continue_guidance_btn", lang),
         type="primary",
         width="stretch",
     ):
         structured = collect_structured_responses(questions, raw_answers)
-        evaluation = evaluate_screening(protocol, structured["answers"])
-        st.session_state["evaluation_result"] = evaluation
-
-    if c2.button(
-        LANG_MANAGER.get_text("continue_guidance_btn", lang),
-        width="stretch",
-    ):
-        if st.session_state.get("evaluation_result") is None:
-            structured = collect_structured_responses(questions, raw_answers)
-            st.session_state["evaluation_result"] = evaluate_screening(
-                protocol, structured["answers"]
-            )
+        st.session_state["evaluation_result"] = evaluate_screening(
+            protocol, structured["answers"]
+        )
         st.session_state["active_section"] = "nav_guidance"
         st.rerun()
 
     evaluation = st.session_state.get("evaluation_result")
     if evaluation:
-        st.divider()
+        st.markdown("")
         if evaluation["red_flag_detected"]:
             render_escalation_alert(protocol, evaluation, compact=False)
         else:
@@ -984,7 +1301,6 @@ def render_ai_section(lang: str) -> None:
     )
     selected_step = steps[step_labels.index(selected_label)]
 
-    # Always keep the original approved instruction visible and authoritative.
     st.markdown(
         f"""
         <div class="step-card">
@@ -1042,74 +1358,213 @@ def render_ai_section(lang: str) -> None:
             st.warning(f"⚠️ {cached_result.fallback_reason}")
 
 
+def _render_visual_handoff_card(summary: dict[str, Any]) -> None:
+    """Render an attractive visual Medical Handoff Summary Card."""
+    esc_badge = (
+        '<span class="report-esc-yes">🚨 URGENT ESCALATION</span>'
+        if summary["escalation_required"]
+        else '<span class="report-esc-no">✓ No Red Flags Triggered</span>'
+    )
+
+    proto_display = (
+        "No protocol selected"
+        if summary["protocol_id"] == "Not loaded"
+        else f"{summary['protocol_id']} (v{summary['protocol_version']})"
+    )
+
+    details = summary["incident_details"]
+
+    # Build Screening Q&A HTML
+    if summary["screening_responses"]:
+        qa_rows = []
+        for item in summary["screening_responses"]:
+            ans = item["answer"]
+            if ans.lower() == "yes":
+                pill = '<span class="q-status-yes">YES</span>'
+            elif ans.lower() == "no":
+                pill = '<span class="q-status-no">NO</span>'
+            else:
+                pill = '<span class="q-status-pending">Unanswered</span>'
+            qa_rows.append(
+                f'<div class="report-qa-row"><span>{html.escape(item["question"])}</span>{pill}</div>'
+            )
+        qa_html = "".join(qa_rows)
+    else:
+        qa_html = '<div style="font-size:0.86rem;color:#64748B;">No screening responses recorded yet.</div>'
+
+    # Warning signs chips
+    if summary["detected_warning_signs"]:
+        warnings_html = "".join(
+            f'<span class="report-chip-red">⚠️ {html.escape(w)}</span>'
+            for w in summary["detected_warning_signs"]
+        )
+    else:
+        warnings_html = '<div style="font-size:0.86rem;color:#64748B;">None detected (not a clinical clearance).</div>'
+
+    # Steps viewed list
+    if summary["instructions_displayed"]:
+        steps_html = "".join(
+            f'<div style="font-size:0.88rem;color:#1E293B;padding:0.18rem 0;">✓ {html.escape(s)}</div>'
+            for s in summary["instructions_displayed"]
+        )
+    else:
+        steps_html = '<div style="font-size:0.86rem;color:#64748B;">No approved steps viewed yet.</div>'
+
+    st.markdown(
+        f"""
+        <div class="report-card">
+            <div class="report-header">
+                <div>
+                    <div class="report-header-title">📋 Responder Incident Handoff Report</div>
+                    <div class="report-header-meta">Generated: {html.escape(summary['generated_at'])}</div>
+                </div>
+                {esc_badge}
+            </div>
+            <div class="report-body">
+                <div class="report-meta-grid">
+                    <div class="report-meta-box">
+                        <div class="report-meta-label">Emergency Category</div>
+                        <div class="report-meta-value">{html.escape(summary['emergency_category'])}</div>
+                    </div>
+                    <div class="report-meta-box">
+                        <div class="report-meta-label">Protocol Reference</div>
+                        <div class="report-meta-value">{html.escape(proto_display)}</div>
+                    </div>
+                    <div class="report-meta-box">
+                        <div class="report-meta-label">Approx. Time</div>
+                        <div class="report-meta-value">{html.escape(details['approximate_time_of_incident'])}</div>
+                    </div>
+                    <div class="report-meta-box">
+                        <div class="report-meta-label">Location / Landmark</div>
+                        <div class="report-meta-value">{html.escape(details['location_landmark'])}</div>
+                    </div>
+                </div>
+                <div class="report-meta-box" style="margin-bottom:0.85rem;">
+                    <div class="report-meta-label">Bystander Observations</div>
+                    <div class="report-meta-value" style="font-weight:500;">{html.escape(details['general_observations'])}</div>
+                </div>
+                <div class="report-subhead">Detected Warning Signs</div>
+                <div>{warnings_html}</div>
+                <div class="report-subhead">Safety Screening Responses</div>
+                <div>{qa_html}</div>
+                <div class="report-subhead">Approved First-Aid Steps Viewed</div>
+                <div>{steps_html}</div>
+            </div>
+            <div class="report-disclaimer">
+                <strong>Disclaimer:</strong> {html.escape(summary['disclaimer'])}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def render_summary_section(lang: str) -> None:
-    """Section 6: Factual Incident Handoff Summary."""
+    """Section 6: Visual Incident Handoff Summary + Multi-Format PDF Downloads."""
     st.header(f"📄 {LANG_MANAGER.get_text('nav_summary', lang)}")
     st.caption(
-        "Record brief factual bystander notes to share with Rescue / ambulance responders. "
-        "Avoid entering unnecessary personal identifiers."
+        "Add brief factual bystander notes and export a clean Responder Handoff PDF in English, Urdu, or Roman Urdu."
     )
 
-    left_col, right_col = st.columns([1, 1.35], gap="large")
+    left_col, right_col = st.columns([1, 1.45], gap="large")
 
     with left_col:
-        st.subheader("Optional Bystander Notes")
-        details = st.session_state["incident_details"]
-        details["approximate_time_of_incident"] = st.text_input(
-            "Approximate Time of Incident",
-            value=details.get("approximate_time_of_incident", ""),
-            placeholder="e.g., ~10 minutes ago",
-        )
-        details["location_landmark"] = st.text_input(
-            "Location / Nearby Landmark",
-            value=details.get("location_landmark", ""),
-            placeholder="e.g., Near Main Market intersection",
-        )
-        details["general_observations"] = st.text_area(
-            "Factual Observations (no diagnosis)",
-            value=details.get("general_observations", ""),
-            placeholder="e.g., What happened and what first aid has been given so far",
-            height=130,
-        )
-        st.session_state["incident_details"] = details
+        with st.container(border=True):
+            st.subheader("📝 Optional Bystander Notes")
+            details = st.session_state["incident_details"]
+            details["approximate_time_of_incident"] = st.text_input(
+                "Approximate Time of Incident",
+                value=details.get("approximate_time_of_incident", ""),
+                placeholder="e.g., ~10 minutes ago",
+            )
+            details["location_landmark"] = st.text_input(
+                "Location / Nearby Landmark",
+                value=details.get("location_landmark", ""),
+                placeholder="e.g., Near Liberty Roundabout, Lahore",
+            )
+            details["general_observations"] = st.text_area(
+                "Factual Observations (no diagnosis)",
+                value=details.get("general_observations", ""),
+                placeholder="e.g., What happened and first aid given so far",
+                height=125,
+            )
+            st.session_state["incident_details"] = details
 
-    result = get_selected_protocol_result()
-    protocol = result.protocol if (result and result.protocol) else None
-    questions = (
-        get_screening_questions(protocol)
-        if (result and result.is_clinically_approved and protocol)
-        else []
-    )
+        result = get_selected_protocol_result()
+        protocol = result.protocol if (result and result.protocol) else None
+        questions = (
+            get_screening_questions(protocol)
+            if (result and result.is_clinically_approved and protocol)
+            else []
+        )
 
-    displayed_steps: list[dict[str, Any]] = []
-    if result and result.is_clinically_approved and protocol:
-        guidance_data = get_approved_instructions(protocol)
-        viewed_ids = set(st.session_state.get("viewed_step_ids", []))
-        displayed_steps = [
-            s for s in guidance_data["steps"] if s["step_id"] in viewed_ids
-        ]
+        displayed_steps: list[dict[str, Any]] = []
+        if result and result.is_clinically_approved and protocol:
+            guidance_data = get_approved_instructions(protocol)
+            viewed_ids = set(st.session_state.get("viewed_step_ids", []))
+            displayed_steps = [
+                s for s in guidance_data["steps"] if s["step_id"] in viewed_ids
+            ]
 
-    summary = generate_incident_summary(
-        emergency_category=result.name if result else None,
-        protocol_metadata=protocol,
-        incident_details=details,
-        screening_questions=questions,
-        screening_answers=st.session_state.get(SCREENING_STATE_KEY, {}),
-        evaluation_result=st.session_state.get("evaluation_result"),
-        displayed_instructions=displayed_steps,
-        incident_started_at=st.session_state.get("session_started_at"),
-    )
+        summary = generate_incident_summary(
+            emergency_category=result.name if result else None,
+            protocol_metadata=protocol,
+            incident_details=details,
+            screening_questions=questions,
+            screening_answers=st.session_state.get(SCREENING_STATE_KEY, {}),
+            evaluation_result=st.session_state.get("evaluation_result"),
+            displayed_instructions=displayed_steps,
+            incident_started_at=st.session_state.get("session_started_at"),
+        )
+
+        contacts_info = get_verified_enabled_contacts()
+        verified_contacts = contacts_info.get("verified_contacts", [])
+
+        with st.container(border=True):
+            st.subheader("📑 Export Handoff PDF")
+            pdf_formats = {
+                "en": "🇬🇧 English PDF",
+                "ur": "🇵🇰 اردو (Urdu PDF)",
+                "ur_roman": "🗣️ Roman Urdu PDF",
+            }
+            format_keys = list(pdf_formats.keys())
+            default_fmt_idx = format_keys.index(lang) if lang in format_keys else 0
+            chosen_pdf_lang = st.selectbox(
+                "Choose PDF Language Format",
+                options=format_keys,
+                format_func=lambda code: pdf_formats[code],
+                index=default_fmt_idx,
+            )
+
+            pdf_bytes, pdf_err = generate_incident_pdf(
+                summary=summary,
+                verified_contacts=verified_contacts,
+                pdf_language=chosen_pdf_lang,
+            )
+            if pdf_bytes:
+                st.download_button(
+                    label=f"⬇️ Download {pdf_formats[chosen_pdf_lang]}",
+                    data=pdf_bytes,
+                    file_name=f"first_aid_handoff_{chosen_pdf_lang}.pdf",
+                    mime="application/pdf",
+                    type="primary",
+                    width="stretch",
+                )
+            else:
+                st.warning(pdf_err or "PDF export is currently unavailable.")
+
+            st.download_button(
+                label=f"📄 {LANG_MANAGER.get_text('download_summary_btn', lang)}",
+                data=summary["plain_text"],
+                file_name="first_aid_incident_summary.txt",
+                mime="text/plain",
+                width="stretch",
+            )
 
     with right_col:
-        st.subheader("Responder Handoff Summary")
-        st.code(summary["plain_text"], language="text")
-        st.download_button(
-            label=f"⬇️ {LANG_MANAGER.get_text('download_summary_btn', lang)}",
-            data=summary["plain_text"],
-            file_name="first_aid_incident_summary.txt",
-            mime="text/plain",
-            width="stretch",
-        )
+        _render_visual_handoff_card(summary)
+        with st.expander("📋 Copy Plain Text (for WhatsApp / SMS)"):
+            st.code(summary["plain_text"], language="text")
 
 
 def render_about_section(lang: str) -> None:
@@ -1144,6 +1599,16 @@ def render_about_section(lang: str) -> None:
                 """
             )
 
+    contacts_info = get_verified_enabled_contacts()
+    if contacts_info["has_verified_contacts"]:
+        with st.container(border=True):
+            st.subheader("📞 Verified Emergency Contacts & Coverage Notes")
+            for c in contacts_info["verified_contacts"]:
+                st.markdown(
+                    f"- **{c['service_name']} (`{c['contact_number']}`)** — {c['geographical_coverage']} "
+                    f"*(Verified: {c['last_verification_date']})*"
+                )
+
 
 def main() -> None:
     """Configure Streamlit page and route active section."""
@@ -1170,40 +1635,52 @@ def main() -> None:
 
         active_proto = get_selected_protocol_result()
         if active_proto is not None:
-            st.success(f"Active: **{active_proto.name}**")
-        else:
-            st.caption("No emergency selected yet.")
+            visual = PROTOCOL_VISUALS.get(active_proto.protocol_id, {"icon": "🩹"})
+            st.markdown(
+                f'<div class="active-case-pill">{visual["icon"]} Active: {html.escape(active_proto.name)}</div>',
+                unsafe_allow_html=True,
+            )
 
-        available_langs = LANG_MANAGER.get_available_languages()
-        lang_codes = list(available_langs.keys())
+        # Clean 3-pill Interface Language Switcher
         current_lang = st.session_state.get("ui_language", "en")
-        lang_idx = lang_codes.index(current_lang) if current_lang in lang_codes else 0
-
-        selected_lang = st.selectbox(
-            LANG_MANAGER.get_text("language_label", current_lang),
-            options=lang_codes,
-            format_func=lambda code: available_langs[code],
-            index=lang_idx,
+        st.markdown(
+            f'<div class="sidebar-section-label">🌐 {html.escape(LANG_MANAGER.get_text("language_label", current_lang))}</div>',
+            unsafe_allow_html=True,
         )
-        st.session_state["ui_language"] = selected_lang
+        l1, l2, l3 = st.columns(3)
+        lang_buttons = [
+            (l1, "en", "EN"),
+            (l2, "ur", "اردو"),
+            (l3, "ur_roman", "Roman"),
+        ]
+        for col, code, short_lbl in lang_buttons:
+            if col.button(
+                short_lbl,
+                key=f"lang_btn_{code}",
+                type="primary" if current_lang == code else "secondary",
+                width="stretch",
+            ):
+                st.session_state["ui_language"] = code
+                st.rerun()
 
-        st.divider()
-        nav_labels = {
-            key: f"{SECTION_ICONS[key]}  {LANG_MANAGER.get_text(key, selected_lang)}"
-            for key in SECTION_KEYS
-        }
+        selected_lang = st.session_state.get("ui_language", "en")
+
+        # Sleek Card-Button Workflow Navigation (replaces plain radio buttons)
+        st.markdown(
+            f'<div class="sidebar-section-label">🧭 {html.escape(LANG_MANAGER.get_text("nav_label", selected_lang))}</div>',
+            unsafe_allow_html=True,
+        )
         current_section = st.session_state.get("active_section", "nav_home")
-        section_idx = (
-            SECTION_KEYS.index(current_section) if current_section in SECTION_KEYS else 0
-        )
-
-        chosen_section = st.radio(
-            LANG_MANAGER.get_text("nav_label", selected_lang),
-            options=list(SECTION_KEYS),
-            format_func=lambda key: nav_labels[key],
-            index=section_idx,
-        )
-        st.session_state["active_section"] = chosen_section
+        for key in SECTION_KEYS:
+            label = f"{SECTION_ICONS[key]}  {LANG_MANAGER.get_text(key, selected_lang)}"
+            if st.button(
+                label,
+                key=f"nav_btn_{key}",
+                type="primary" if current_section == key else "secondary",
+                width="stretch",
+            ):
+                st.session_state["active_section"] = key
+                st.rerun()
 
         st.divider()
         if st.button(
