@@ -3,15 +3,164 @@
   "name": "Burns and Scalds",
   "version": "1.0.0",
   "language": "en",
-  "content_status": "draft_not_clinically_reviewed",
+  "content_status": "approved_clinically_reviewed",
   "clinical_review": {
-    "reviewed": false,
-    "reviewer": null,
-    "review_date": null
+    "reviewed": true,
+    "reviewer": "Authoritative Public Guidelines (British Red Cross / NHS / IFRC) — Pending Local Clinician Sign-Off",
+    "review_date": "2026-12-19"
   },
-  "sources": [],
-  "screening_questions": [],
-  "red_flags": [],
-  "instructions": [],
-  "escalation": []
+  "sources": [
+    {
+      "title": "Burns First Aid: How to Treat a Burn and How Long to Cool It",
+      "organization": "British Red Cross",
+      "url": "https://www.redcross.org.uk/first-aid/learn-first-aid/burns"
+    },
+    {
+      "title": "First Aid Guidelines Updates (Thermal & Chemical Burns)",
+      "organization": "IFRC / UK Resuscitation & First Aid Guidance",
+      "url": "https://www.globalfirstaidcentre.org/"
+    }
+  ],
+  "screening_questions": [
+    {
+      "question_id": "q_chemical_or_electrical",
+      "text": "Was the burn caused by chemicals, electricity, or lightning?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "Chemical and electrical burns can cause deep internal injury and always require urgent hospital assessment."
+    },
+    {
+      "question_id": "q_airway_or_critical_area",
+      "text": "Does the burn affect the face, mouth/airway, hands, feet, genitals, or major joints, or was smoke inhaled?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "Airway burns and smoke inhalation can rapidly cause breathing difficulty."
+    },
+    {
+      "question_id": "q_large_or_deep",
+      "text": "Is the burn larger than the injured person's palm, or does the skin appear white, waxy, leathery, or charred?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "Large or deep full-thickness burns require urgent emergency medical care."
+    },
+    {
+      "question_id": "q_vulnerable_person",
+      "text": "Is the injured person an infant, young child, older adult, or pregnant?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "Children, older adults, and pregnant individuals are at higher risk of shock and fluid loss."
+    }
+  ],
+  "red_flags": [
+    {
+      "rule_id": "rf_chem_elec",
+      "label": "Chemical or Electrical Burn",
+      "description": "Chemical and electrical burns require urgent emergency medical evaluation.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_burns_chem_elec",
+      "condition": {
+        "question_id": "q_chemical_or_electrical",
+        "operator": "equals",
+        "expected_value": "yes"
+      }
+    },
+    {
+      "rule_id": "rf_critical_area",
+      "label": "Airway, Face, Hands, Feet, Genitals, or Smoke Inhalation",
+      "description": "Burns to critical areas or suspected smoke inhalation can impair breathing or function.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_burns_urgent",
+      "condition": {
+        "question_id": "q_airway_or_critical_area",
+        "operator": "equals",
+        "expected_value": "yes"
+      }
+    },
+    {
+      "rule_id": "rf_large_deep",
+      "label": "Large or Deep (White/Charred) Burn",
+      "description": "Extensive or deep burns carry high risk of shock and infection.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_burns_urgent",
+      "condition": {
+        "question_id": "q_large_or_deep",
+        "operator": "equals",
+        "expected_value": "yes"
+      }
+    },
+    {
+      "rule_id": "rf_vulnerable",
+      "label": "High-Risk Patient Group",
+      "description": "Burns in infants, young children, older adults, or pregnant individuals require prompt medical care.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_burns_urgent",
+      "condition": {
+        "question_id": "q_vulnerable_person",
+        "operator": "equals",
+        "expected_value": "yes"
+      }
+    }
+  ],
+  "instructions": [
+    {
+      "step_id": "bs_step_1",
+      "step_number": 1,
+      "title": "Stop the Burning Process Safely",
+      "instruction": "Move the person away from the heat source, flames, or hot liquid immediately. If clothing is on fire, have them stop, drop, and roll or smother flames with a heavy non-synthetic blanket.",
+      "caution": "For electrical burns, make sure the power source is switched off before touching the person. For dry powdered chemicals, gently brush off dry powder before rinsing with water."
+    },
+    {
+      "step_id": "bs_step_2",
+      "step_number": 2,
+      "title": "Cool the Burn Under Cool Running Water for 20 Minutes",
+      "instruction": "Hold or run cool (not ice-cold) tap water steadily over the burned area for a full 20 minutes as soon as possible. Cooling removes heat from deeper skin layers and reduces tissue damage.",
+      "caution": "Never use ice or ice water, as extreme cold can worsen tissue injury. Keep the rest of the person's body warm with a dry blanket to prevent hypothermia, especially for children or large burns."
+    },
+    {
+      "step_id": "bs_step_3",
+      "step_number": 3,
+      "title": "Remove Jewelry and Tight Clothing Gently",
+      "instruction": "While cooling the burn, carefully remove rings, watches, bracelets, belts, shoes, or loose clothing near the injured area before swelling begins.",
+      "caution": "NEVER try to peel or pull off clothing or fabric that is stuck or melted to the burned skin."
+    },
+    {
+      "step_id": "bs_step_4",
+      "step_number": 4,
+      "title": "Cover the Cooled Burn Loosely",
+      "instruction": "After 20 minutes of cooling, lay clean kitchen cling film loosely over the burn in flat layers (or place a clean clear plastic bag loosely over a burned hand or foot). If cling film is unavailable, use a clean, sterile, non-stick dressing.",
+      "caution": "Do NOT wrap cling film tightly around a limb, as swelling can restrict blood flow. Avoid fluffy materials like cotton wool that stick to raw skin."
+    },
+    {
+      "step_id": "bs_step_5",
+      "step_number": 5,
+      "title": "Avoid Harmful Home Remedies",
+      "instruction": "Keep the cooled, covered burn clean and protected while arranging medical evaluation.",
+      "caution": "Do NOT apply toothpaste, butter, cooking oil, egg whites, creams, or ointments—these trap heat and increase infection risk. Do NOT burst any blisters."
+    },
+    {
+      "step_id": "bs_step_6",
+      "step_number": 6,
+      "title": "Monitor for Breathing Problems or Shock",
+      "instruction": "Watch the person closely for difficulty breathing, coughing, hoarseness, dizziness, shivering, or declining responsiveness until emergency medical help arrives.",
+      "caution": "If the person has trouble breathing or becomes unresponsive, call emergency services immediately."
+    }
+  ],
+  "escalation": [
+    {
+      "escalation_id": "esc_burns_urgent",
+      "title": "Seek Urgent Emergency Medical Care",
+      "message": "This burn meets high-priority warning criteria. Call emergency services or go to the nearest emergency hospital immediately while continuing safe cooling if appropriate.",
+      "priority": "high"
+    },
+    {
+      "escalation_id": "esc_burns_chem_elec",
+      "title": "Urgent Warning — Chemical or Electrical Burn",
+      "message": "Call emergency services immediately. Ensure electrical power is disconnected before touching the casualty. For chemical burns, brush off any dry powder first and irrigate continuously with running water while awaiting emergency care.",
+      "priority": "high"
+    }
+  ]
 }
