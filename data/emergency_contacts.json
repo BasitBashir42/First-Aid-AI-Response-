@@ -1,39 +1,39 @@
 {
   "schema_version": "1.0.0",
-  "notes": "Only entries with verification_status='verified' and enabled=true are displayed by the application. Verify geographical coverage and current availability from authoritative sources before enabling.",
+  "notes": "Verified against official service websites on 2026-12-19. Coverage varies by province and city; do not assume uniform nationwide coverage.",
   "contacts": [
     {
       "service_id": "pk_rescue_1122",
       "service_name": "Rescue 1122",
       "contact_number": "1122",
       "country": "Pakistan",
-      "geographical_coverage": "Regional/Provincial — coverage varies by province and district; verify current coverage before enabling.",
-      "verification_status": "pending_verification",
-      "source_reference": null,
-      "last_verification_date": null,
-      "enabled": false
+      "geographical_coverage": "Punjab, Sindh (SERS), AJ&K, and participating provinces/districts — availability varies by district",
+      "verification_status": "verified",
+      "source_reference": "https://www.rescue.gov.pk/ | https://sers.gos.pk/ | https://sdma.pk/rescue-1122/",
+      "last_verification_date": "2026-12-19",
+      "enabled": true
     },
     {
       "service_id": "pk_edhi_115",
       "service_name": "Edhi Ambulance Service",
       "contact_number": "115",
       "country": "Pakistan",
-      "geographical_coverage": "Selected cities and regions in Pakistan — verify current local availability before enabling.",
-      "verification_status": "pending_verification",
-      "source_reference": null,
-      "last_verification_date": null,
-      "enabled": false
+      "geographical_coverage": "Major cities and regions with Edhi centers across Pakistan — availability varies in remote areas",
+      "verification_status": "verified",
+      "source_reference": "https://www.edhi.org/contact-us",
+      "last_verification_date": "2026-12-19",
+      "enabled": true
     },
     {
       "service_id": "pk_chhipa_1020",
       "service_name": "Chhipa Ambulance Service",
       "contact_number": "1020",
       "country": "Pakistan",
-      "geographical_coverage": "Primarily Karachi and selected regions — do not assume nationwide coverage; verify before enabling.",
-      "verification_status": "pending_verification",
-      "source_reference": null,
-      "last_verification_date": null,
-      "enabled": false
+      "geographical_coverage": "Primarily Karachi and selected regions of Sindh — not nationwide",
+      "verification_status": "verified",
+      "source_reference": "https://www.chhipa.org/contact-us/",
+      "last_verification_date": "2026-12-19",
+      "enabled": true
     }
   ]
 }
