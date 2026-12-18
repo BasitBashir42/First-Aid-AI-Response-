@@ -1,1 +1,17 @@
-
+{
+  "protocol_id": "severe_bleeding",
+  "name": "Severe Bleeding",
+  "version": "1.0.0",
+  "language": "en",
+  "content_status": "draft_not_clinically_reviewed",
+  "clinical_review": {
+    "reviewed": false,
+    "reviewer": null,
+    "review_date": null
+  },
+  "sources": [],
+  "screening_questions": [],
+  "red_flags": [],
+  "instructions": [],
+  "escalation": []
+}
