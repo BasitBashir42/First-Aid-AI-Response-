@@ -9,7 +9,6 @@ from typing import Any, Optional
 
 from dotenv import load_dotenv
 
-# Load local .env file if present (no-op on Streamlit Community Cloud).
 load_dotenv()
 
 BASE_DIR: Path = Path(__file__).resolve().parent.parent
@@ -21,16 +20,16 @@ APP_CONFIG_FILE: Path = DATA_DIR / "app_config.json"
 DEFAULT_APP_CONFIG: dict[str, Any] = {
     "app_name": "First-Aid AI Response",
     "app_subtitle": "An AI-Assisted First-Aid Guidance and Emergency Support System",
-    "app_version": "0.1.0-mvp",
+    "app_version": "0.2.0-mvp",
     "default_language": "en",
     "supported_protocol_versions": ["1.0.0"],
     "approved_content_status": "approved_clinically_reviewed",
     "ai": {
         "provider": "groq",
-        "default_model": "llama-3.1-8b-instant",
-        "timeout_seconds": 15,
+        "default_model": "openai/gpt-oss-20b",
+        "timeout_seconds": 20,
         "temperature": 0.2,
-        "max_tokens": 400,
+        "max_tokens": 1024,
         "min_response_chars": 15,
         "max_response_chars": 1200,
     },
@@ -40,7 +39,7 @@ DEFAULT_APP_CONFIG: dict[str, Any] = {
 def load_app_config(config_path: Optional[Path] = None) -> dict[str, Any]:
     """Load application configuration from JSON with safe defaults on failure."""
     target_path = config_path or APP_CONFIG_FILE
-    merged = json.loads(json.dumps(DEFAULT_APP_CONFIG))  # Deep copy of defaults
+    merged = json.loads(json.dumps(DEFAULT_APP_CONFIG))
 
     if not target_path.exists():
         return merged
