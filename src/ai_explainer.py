@@ -8,6 +8,11 @@ from typing import Any, Optional
 from src.ai_validator import validate_ai_explanation
 from src.config import get_groq_api_key, get_groq_model, load_app_config
 
+FALLBACK_GROQ_MODELS: tuple[str, ...] = (
+    "openai/gpt-oss-20b",
+    "llama-3.3-70b-versatile",
+)
+
 SYSTEM_PROMPT = """You are an accessibility assistant inside a rules-first first-aid application.
 Your ONLY task is to explain the provided approved first-aid instruction in simpler, calmer, easier-to-read language and clarify any difficult terms.
 
@@ -58,9 +63,9 @@ class AIExplainer:
         ai_cfg = self.app_config.get("ai", {})
         self.api_key = api_key if api_key is not None else get_groq_api_key()
         self.model = model or get_groq_model(self.app_config)
-        self.timeout_seconds = float(ai_cfg.get("timeout_seconds", 15))
+        self.timeout_seconds = float(ai_cfg.get("timeout_seconds", 20))
         self.temperature = float(ai_cfg.get("temperature", 0.2))
-        self.max_tokens = int(ai_cfg.get("max_tokens", 400))
+        self.max_tokens = int(ai_cfg.get("max_tokens", 1024))
         self.min_response_chars = int(ai_cfg.get("min_response_chars", 15))
         self.max_response_chars = int(ai_cfg.get("max_response_chars", 1200))
         self._injected_client = client
@@ -85,6 +90,17 @@ class AIExplainer:
             ) from exc
 
         return Groq(api_key=self.api_key, timeout=self.timeout_seconds)
+
+    def _candidate_models(self) -> list[str]:
+        """Return configured model followed by active Groq fallbacks without duplicates."""
+        if self._injected_client is not None:
+            return [self.model]
+
+        models = [self.model]
+        for fallback in FALLBACK_GROQ_MODELS:
+            if fallback not in models:
+                models.append(fallback)
+        return models
 
     def explain_instruction(
         self,
@@ -112,11 +128,19 @@ class AIExplainer:
                 ),
             )
 
-        language_note = (
-            "Write the simplified explanation in simple Urdu script."
-            if target_language == "ur"
-            else "Write the simplified explanation in simple, plain English."
-        )
+        if target_language == "ur":
+            language_note = (
+                "Write the simplified_explanation, key_terms meanings, and safety_reminder "
+                "in clear, simple Urdu script (اردو). Keep JSON keys in English."
+            )
+        elif target_language == "ur_roman":
+            language_note = (
+                "Write the simplified_explanation, key_terms meanings, and safety_reminder "
+                "in simple, clear Roman Urdu (Urdu written in English letters). Keep JSON keys in English."
+            )
+        else:
+            language_note = "Write the simplified explanation in simple, calm, plain English."
+
         title_line = f"Step Title: {step_title.strip()}\n" if step_title else ""
         user_prompt = (
             f"{language_note}\n"
@@ -124,61 +148,82 @@ class AIExplainer:
             f"Approved Instruction to explain:\n\"\"\"{approved_instruction.strip()}\"\"\""
         )
 
+        raw_content: Optional[str] = None
+        used_model = self.model
+        last_error: Optional[Exception] = None
+
         try:
             client = self._get_client()
-            completion = client.chat.completions.create(
-                model=self.model,
-                messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": user_prompt},
-                ],
-                temperature=self.temperature,
-                max_tokens=self.max_tokens,
-                response_format={"type": "json_object"},
-            )
-            raw_content = (
-                completion.choices[0].message.content
-                if completion and getattr(completion, "choices", None)
-                else None
-            )
-        except TimeoutError:
+        except Exception as exc:
             return AIExplanationResult(
                 success=False,
                 model_used=self.model,
                 fallback_reason=(
+                    f"Unable to initialize the AI client ({type(exc).__name__}). "
+                    "Continuing in rules-only mode."
+                ),
+            )
+
+        for candidate_model in self._candidate_models():
+            used_model = candidate_model
+            try:
+                completion = client.chat.completions.create(
+                    model=candidate_model,
+                    messages=[
+                        {"role": "system", "content": SYSTEM_PROMPT},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    temperature=self.temperature,
+                    max_completion_tokens=self.max_tokens,
+                    response_format={"type": "json_object"},
+                )
+                raw_content = (
+                    completion.choices[0].message.content
+                    if completion and getattr(completion, "choices", None)
+                    else None
+                )
+                last_error = None
+                break
+            except TimeoutError as exc:
+                last_error = exc
+                break
+            except ConnectionError as exc:
+                last_error = exc
+                break
+            except Exception as exc:
+                last_error = exc
+                error_name = type(exc).__name__
+                # Retry next fallback model only if the model is unavailable/deprecated
+                if "NotFound" in error_name or "BadRequest" in error_name:
+                    continue
+                break
+
+        if last_error is not None:
+            error_name = type(last_error).__name__
+            if isinstance(last_error, TimeoutError) or "Timeout" in error_name:
+                reason = (
                     "The AI explanation request timed out. Continuing in rules-only mode "
                     "with the original approved instruction."
-                ),
-            )
-        except ConnectionError:
-            return AIExplanationResult(
-                success=False,
-                model_used=self.model,
-                fallback_reason=(
+                )
+            elif isinstance(last_error, ConnectionError) or "Connection" in error_name:
+                reason = (
                     "Unable to reach the AI service due to a network error. Continuing in "
                     "rules-only mode with the original approved instruction."
-                ),
-            )
-        except Exception as exc:
-            error_name = type(exc).__name__
-            if "Timeout" in error_name:
-                reason = (
-                    "The AI service timed out. Continuing in rules-only mode "
-                    "with the original approved instruction."
-                )
-            elif "Connection" in error_name:
-                reason = (
-                    "Unable to connect to the AI service. Continuing in rules-only mode "
-                    "with the original approved instruction."
-                )
-            elif "NotFound" in error_name or "BadRequest" in error_name:
-                reason = (
-                    f"The configured AI model ('{self.model}') is unavailable or rejected the "
-                    "request. Continuing in rules-only mode."
                 )
             elif "Authentication" in error_name:
                 reason = (
-                    "AI service authentication failed. Verify GROQ_API_KEY configuration. "
+                    "AI service authentication failed. Verify GROQ_API_KEY in Streamlit Secrets. "
+                    "Continuing in rules-only mode."
+                )
+            elif "RateLimit" in error_name:
+                reason = (
+                    "The AI service rate limit was reached temporarily. Please wait a moment "
+                    "or continue in rules-only mode."
+                )
+            elif "NotFound" in error_name or "BadRequest" in error_name:
+                reason = (
+                    f"The configured AI model ('{used_model}') is unavailable or rejected the "
+                    "request. Update GROQ_MODEL to 'openai/gpt-oss-20b' in Streamlit Secrets. "
                     "Continuing in rules-only mode."
                 )
             else:
@@ -188,7 +233,7 @@ class AIExplainer:
                 )
             return AIExplanationResult(
                 success=False,
-                model_used=self.model,
+                model_used=used_model,
                 fallback_reason=reason,
             )
 
@@ -200,7 +245,7 @@ class AIExplainer:
         if not validation.is_valid:
             return AIExplanationResult(
                 success=False,
-                model_used=self.model,
+                model_used=used_model,
                 fallback_reason=(
                     f"AI explanation could not be validated ({validation.error}). "
                     "Showing the original approved instruction only."
@@ -212,6 +257,6 @@ class AIExplainer:
             simplified_explanation=validation.simplified_explanation,
             key_terms=validation.key_terms,
             safety_reminder=validation.safety_reminder,
-            model_used=self.model,
+            model_used=used_model,
             fallback_reason=None,
         )
