@@ -1,1 +1,110 @@
-
+{
+  "protocol_id": "synthetic_test_protocol",
+  "name": "Synthetic Test Scenario",
+  "version": "1.0.0",
+  "language": "en",
+  "content_status": "approved_clinically_reviewed",
+  "clinical_review": {
+    "reviewed": true,
+    "reviewer": "Synthetic QA Fixture (Non-Clinical)",
+    "review_date": "2026-01-01"
+  },
+  "sources": [
+    {
+      "title": "Synthetic Unit Test Specification",
+      "organization": "Internal QA",
+      "year": 2026
+    }
+  ],
+  "screening_questions": [
+    {
+      "question_id": "q_alpha",
+      "text": "Synthetic Check A: Is condition alpha present?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "Synthetic help text for check A."
+    },
+    {
+      "question_id": "q_beta",
+      "text": "Synthetic Check B: Is condition beta present?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "Synthetic help text for check B."
+    },
+    {
+      "question_id": "q_gamma",
+      "text": "Synthetic Check C: Select synthetic level gamma.",
+      "type": "single_choice",
+      "options": ["low", "medium", "high"],
+      "required": false,
+      "help_text": "Synthetic optional single-choice check."
+    }
+  ],
+  "red_flags": [
+    {
+      "rule_id": "rf_alpha_yes",
+      "label": "Synthetic Warning Sign Alpha",
+      "description": "Triggered when synthetic condition alpha is answered yes.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_urgent_alpha",
+      "condition": {
+        "question_id": "q_alpha",
+        "operator": "equals",
+        "expected_value": "yes"
+      }
+    },
+    {
+      "rule_id": "rf_beta_and_high_gamma",
+      "label": "Synthetic Combined Warning Sign Beta-Gamma",
+      "description": "Triggered when condition beta is yes and gamma is high.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_urgent_combined",
+      "condition": {
+        "all_of": [
+          {
+            "question_id": "q_beta",
+            "operator": "equals",
+            "expected_value": "yes"
+          },
+          {
+            "question_id": "q_gamma",
+            "operator": "equals",
+            "expected_value": "high"
+          }
+        ]
+      }
+    }
+  ],
+  "instructions": [
+    {
+      "step_id": "step_1",
+      "step_number": 1,
+      "title": "Synthetic Step One",
+      "instruction": "Perform synthetic placeholder action one carefully and verify surroundings.",
+      "caution": "Synthetic caution notice for step one."
+    },
+    {
+      "step_id": "step_2",
+      "step_number": 2,
+      "title": "Synthetic Step Two",
+      "instruction": "Perform synthetic placeholder action two while waiting for assistance.",
+      "caution": ""
+    }
+  ],
+  "escalation": [
+    {
+      "escalation_id": "esc_urgent_alpha",
+      "title": "Synthetic Urgent Escalation Alpha",
+      "message": "Synthetic escalation message triggered by warning sign alpha.",
+      "priority": "high"
+    },
+    {
+      "escalation_id": "esc_urgent_combined",
+      "title": "Synthetic Urgent Escalation Combined",
+      "message": "Synthetic escalation message triggered by combined beta-gamma warning sign.",
+      "priority": "high"
+    }
+  ]
+}
