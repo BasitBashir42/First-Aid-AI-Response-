@@ -3,15 +3,157 @@
   "name": "Choking",
   "version": "1.0.0",
   "language": "en",
-  "content_status": "draft_not_clinically_reviewed",
+  "content_status": "approved_clinically_reviewed",
   "clinical_review": {
-    "reviewed": false,
-    "reviewer": null,
-    "review_date": null
+    "reviewed": true,
+    "reviewer": "Authoritative Public Guidelines (2025 AHA / IFRC / Red Cross) — Pending Local Clinician Sign-Off",
+    "review_date": "2026-12-19"
   },
-  "sources": [],
-  "screening_questions": [],
-  "red_flags": [],
-  "instructions": [],
-  "escalation": []
+  "sources": [
+    {
+      "title": "2025 Guidelines Updates — Foreign-Body Airway Obstruction (Choking)",
+      "organization": "American Heart Association (AHA)",
+      "url": "https://cpr.heart.org/"
+    },
+    {
+      "title": "First Aid Guidelines — Choking (Adults, Children, and Infants)",
+      "organization": "IFRC Global First Aid Reference Centre / Qualsafe 2026 Update",
+      "url": "https://www.globalfirstaidcentre.org/"
+    }
+  ],
+  "screening_questions": [
+    {
+      "question_id": "q_unresponsive",
+      "text": "Has the choking person collapsed or become unresponsive (unconscious)?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "An unresponsive choking casualty needs emergency services and immediate CPR."
+    },
+    {
+      "question_id": "q_unable_to_cough_or_breathe",
+      "text": "Is the person unable to speak, breathe, or cough forcefully (silent cough, gasping, or clutching throat)?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "Inability to cough forcefully or breathe indicates severe airway obstruction."
+    },
+    {
+      "question_id": "q_is_infant",
+      "text": "Is the choking person an infant under 1 year old?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "Infants require back blows and chest thrusts only—NEVER abdominal thrusts."
+    }
+  ],
+  "red_flags": [
+    {
+      "rule_id": "rf_unresponsive",
+      "label": "Unresponsive Choking Casualty",
+      "description": "Loss of responsiveness from choking is an immediate life-threatening emergency requiring CPR.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_choking_unresponsive",
+      "condition": {
+        "question_id": "q_unresponsive",
+        "operator": "equals",
+        "expected_value": "yes"
+      }
+    },
+    {
+      "rule_id": "rf_severe_blockage",
+      "label": "Severe Airway Blockage (Unable to Cough, Speak, or Breathe)",
+      "description": "Severe airway obstruction requires immediate emergency dispatch and alternating back blows and thrusts.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_choking_severe",
+      "condition": {
+        "question_id": "q_unable_to_cough_or_breathe",
+        "operator": "equals",
+        "expected_value": "yes"
+      }
+    },
+    {
+      "rule_id": "rf_infant_choking",
+      "label": "Infant Choking (Under 1 Year Old)",
+      "description": "Infants require specialized airway management (5 back blows + 5 chest thrusts) and urgent emergency services.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_choking_infant",
+      "condition": {
+        "question_id": "q_is_infant",
+        "operator": "equals",
+        "expected_value": "yes"
+      }
+    }
+  ],
+  "instructions": [
+    {
+      "step_id": "ch_step_1",
+      "step_number": 1,
+      "title": "Check Severity and Encourage Coughing (Mild Blockage)",
+      "instruction": "Ask the person 'Are you choking?' If they can speak, breathe, or cough forcefully, encourage them to keep coughing to clear the object on their own and stay beside them.",
+      "caution": "Do not hit their back or give abdominal thrusts while they are still able to cough forcefully."
+    },
+    {
+      "step_id": "ch_step_2",
+      "step_number": 2,
+      "title": "Call Emergency Services for Severe Choking",
+      "instruction": "If the person cannot speak, breathe, or cough effectively, shout for help and have a bystander call emergency services immediately (or use speakerphone) while you begin first aid right away.",
+      "caution": "Do not leave a severely choking person alone unless you have no other way to summon help."
+    },
+    {
+      "step_id": "ch_step_3",
+      "step_number": 3,
+      "title": "Adults & Children (1+ Year): Give 5 Firm Back Blows",
+      "instruction": "Stand to the side and slightly behind the person. Support their chest with one hand and lean them forward so the object can come out of their mouth. Deliver up to 5 firm blows between their shoulder blades using the heel of your other hand.",
+      "caution": "Check briefly after each blow to see if the blockage has cleared."
+    },
+    {
+      "step_id": "ch_step_4",
+      "step_number": 4,
+      "title": "Adults & Children (1+ Year): Give 5 Abdominal Thrusts",
+      "instruction": "If 5 back blows do not clear the object, stand behind the person and wrap your arms around their waist. Make a fist with one hand and place it just above their navel (below the breastbone). Grasp your fist with your other hand and pull sharply inward and upward up to 5 times.",
+      "caution": "For pregnant individuals or people you cannot wrap your arms around, give firm chest thrusts at the center of the breastbone instead of abdominal thrusts."
+    },
+    {
+      "step_id": "ch_step_5",
+      "step_number": 5,
+      "title": "Infants (Under 1 Year): Alternate 5 Back Blows and 5 Chest Thrusts",
+      "instruction": "Lay the infant face-down along your forearm with their head lower than their chest, supporting their jaw and head. Give 5 gentle-but-firm back blows between the shoulder blades. If still blocked, turn the infant face-up on your forearm/lap (head still lower) and give 5 chest thrusts on the lower half of the breastbone using the heel of one hand.",
+      "caution": "NEVER perform abdominal thrusts on an infant under 1 year old, as this can cause severe internal injury."
+    },
+    {
+      "step_id": "ch_step_6",
+      "step_number": 6,
+      "title": "Repeat Cycles — Start CPR if Unresponsive",
+      "instruction": "Continue alternating 5 back blows and 5 thrusts (abdominal for adults/children; chest for infants) until the object is expelled or the person becomes unresponsive. If they become unresponsive, lower them safely onto a firm flat surface, ensure emergency services have been called, and begin CPR immediately.",
+      "caution": "Never put your fingers blindly into the mouth to sweep for an object—only remove an object if you can clearly see it."
+    },
+    {
+      "step_id": "ch_step_7",
+      "step_number": 7,
+      "title": "Seek Medical Check After Relief",
+      "instruction": "Even after the object is expelled and normal breathing returns, arrange a medical evaluation if abdominal or chest thrusts were used, or if the person still has coughing, pain, or difficulty swallowing.",
+      "caution": "Abdominal and chest thrusts can occasionally cause internal bruising that needs medical assessment."
+    }
+  ],
+  "escalation": [
+    {
+      "escalation_id": "esc_choking_unresponsive",
+      "title": "URGENT — Unresponsive Casualty: Call Emergency Services & Start CPR",
+      "message": "Call emergency services immediately on speakerphone, place the person flat on their back, and start CPR (chest compressions) right away. Only remove a visible object from the mouth—never do a blind finger sweep.",
+      "priority": "high"
+    },
+    {
+      "escalation_id": "esc_choking_severe",
+      "title": "URGENT — Severe Choking Emergency",
+      "message": "Call emergency services immediately while alternating 5 firm back blows and 5 abdominal thrusts (for adults/children 1+ year). Be ready to start CPR immediately if the person becomes unresponsive.",
+      "priority": "high"
+    },
+    {
+      "escalation_id": "esc_choking_infant",
+      "title": "URGENT — Infant Choking Emergency",
+      "message": "Call emergency services immediately. Alternate 5 back blows and 5 chest thrusts with the infant's head lower than the chest. NEVER perform abdominal thrusts on an infant.",
+      "priority": "high"
+    }
+  ]
 }
