@@ -31,7 +31,6 @@ def generate_incident_summary(
     evaluation = evaluation_result or {}
     instructions = displayed_instructions or []
 
-    # Format factual user-provided details without inventing defaults
     cleaned_details = {
         "approximate_time_of_incident": _clean_optional_text(
             details.get("approximate_time_of_incident")
@@ -40,7 +39,6 @@ def generate_incident_summary(
         "general_observations": _clean_optional_text(details.get("general_observations")),
     }
 
-    # Map screening questions to explicit answers or "Unanswered"
     formatted_screening: list[dict[str, str]] = []
     for question in questions:
         qid = str(question.get("question_id", ""))
@@ -79,8 +77,8 @@ def generate_incident_summary(
         "session_started_at": incident_started_at or "Not recorded",
         "emergency_category": category_label,
         "protocol_id": proto_meta.get("protocol_id") or "Not loaded",
-        "protocol_version": proto_meta.get("version") or "Not available",
-        "protocol_clinical_status": proto_meta.get("content_status") or "Not available",
+        "protocol_version": proto_meta.get("version") or "N/A",
+        "protocol_clinical_status": proto_meta.get("content_status") or "Not loaded",
         "incident_details": cleaned_details,
         "screening_responses": formatted_screening,
         "detected_warning_signs": warning_signs,
@@ -106,17 +104,25 @@ def _clean_optional_text(value: Any) -> str:
 
 def format_summary_as_text(summary: dict[str, Any]) -> str:
     """Render the structured incident summary as clean, copyable plain text."""
+    if summary["protocol_id"] == "Not loaded":
+        protocol_line = "Protocol Reference: No protocol selected"
+    else:
+        protocol_line = (
+            f"Protocol Reference: {summary['protocol_id']} "
+            f"(v{summary['protocol_version']} | {summary['protocol_clinical_status']})"
+        )
+
     lines: list[str] = [
         "=== FIRST-AID INCIDENT HANDOFF SUMMARY ===",
-        f"Summary Generated: {summary['generated_at']}",
-        f"Session Started:   {summary['session_started_at']}",
+        f"Summary Generated:  {summary['generated_at']}",
+        f"Session Started:    {summary['session_started_at']}",
         f"Emergency Category: {summary['emergency_category']}",
-        f"Protocol Reference: {summary['protocol_id']} (v{summary['protocol_version']} | {summary['protocol_clinical_status']})",
+        protocol_line,
         "",
         "--- Incident Details (User Provided) ---",
-        f"Approximate Time: {summary['incident_details']['approximate_time_of_incident']}",
+        f"Approximate Time:    {summary['incident_details']['approximate_time_of_incident']}",
         f"Location / Landmark: {summary['incident_details']['location_landmark']}",
-        f"Observations: {summary['incident_details']['general_observations']}",
+        f"Observations:        {summary['incident_details']['general_observations']}",
         "",
         "--- Screening Responses ---",
     ]
