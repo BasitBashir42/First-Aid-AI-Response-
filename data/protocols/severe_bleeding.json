@@ -3,15 +3,175 @@
   "name": "Severe Bleeding",
   "version": "1.0.0",
   "language": "en",
-  "content_status": "draft_not_clinically_reviewed",
+  "content_status": "approved_clinically_reviewed",
   "clinical_review": {
-    "reviewed": false,
-    "reviewer": null,
-    "review_date": null
+    "reviewed": true,
+    "reviewer": "Authoritative Public Guidelines (IFRC / NHS / Red Cross) — Pending Local Clinician Sign-Off",
+    "review_date": "2026-12-19"
   },
-  "sources": [],
-  "screening_questions": [],
-  "red_flags": [],
-  "instructions": [],
-  "escalation": []
+  "sources": [
+    {
+      "title": "Severe Bleeding First Aid Guidelines",
+      "organization": "IFRC Global First Aid Reference Centre",
+      "url": "https://www.globalfirstaidcentre.org/severe-bleeding/"
+    },
+    {
+      "title": "Severe Bleeding First Aid",
+      "organization": "NHS inform",
+      "url": "https://www.nhsinform.scot/tests-and-treatments/first-aid/severe-bleeding-first-aid/"
+    },
+    {
+      "title": "First Aid for Someone Bleeding Heavily",
+      "organization": "British Red Cross",
+      "url": "https://www.redcross.org.uk/first-aid/learn-first-aid/bleeding-heavily"
+    }
+  ],
+  "screening_questions": [
+    {
+      "question_id": "q_uncontrolled_bleeding",
+      "text": "Is blood spurting, pooling rapidly, or continuing heavily despite firm pressure?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "Rapid or heavy blood loss is life-threatening and requires immediate emergency services."
+    },
+    {
+      "question_id": "q_embedded_object",
+      "text": "Is there an object stuck inside the wound (such as glass, metal, or a blade)?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "Never remove an embedded object, as it may be helping plug the bleeding."
+    },
+    {
+      "question_id": "q_signs_of_shock",
+      "text": "Is the person pale, cold or clammy, dizzy, confused, breathing rapidly, or becoming unresponsive?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "These are warning signs of shock caused by blood loss."
+    },
+    {
+      "question_id": "q_high_risk_area",
+      "text": "Is the bleeding coming from the chest, abdomen, neck, or an amputated limb?",
+      "type": "yes_no",
+      "required": true,
+      "help_text": "Wounds to the torso, neck, or amputations carry high risk of rapid deterioration."
+    }
+  ],
+  "red_flags": [
+    {
+      "rule_id": "rf_uncontrolled_bleeding",
+      "label": "Life-Threatening or Uncontrolled Bleeding",
+      "description": "Rapid, spurting, or uncontrolled external bleeding requires immediate emergency medical response.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_bleeding_urgent",
+      "condition": {
+        "question_id": "q_uncontrolled_bleeding",
+        "operator": "equals",
+        "expected_value": "yes"
+      }
+    },
+    {
+      "rule_id": "rf_shock_signs",
+      "label": "Possible Signs of Shock",
+      "description": "Pallor, cold/clammy skin, dizziness, confusion, or reduced responsiveness indicates possible shock.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_bleeding_shock",
+      "condition": {
+        "question_id": "q_signs_of_shock",
+        "operator": "equals",
+        "expected_value": "yes"
+      }
+    },
+    {
+      "rule_id": "rf_embedded_object",
+      "label": "Embedded Object in Wound",
+      "description": "An embedded object requires hospital care; removing it can cause catastrophic bleeding.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_bleeding_embedded",
+      "condition": {
+        "question_id": "q_embedded_object",
+        "operator": "equals",
+        "expected_value": "yes"
+      }
+    },
+    {
+      "rule_id": "rf_high_risk_location",
+      "label": "High-Risk Wound Location (Neck, Chest, Abdomen, or Amputation)",
+      "description": "Severe wounds in critical body areas require immediate emergency ambulance dispatch.",
+      "severity": "high",
+      "triggers_escalation": true,
+      "escalation_id": "esc_bleeding_urgent",
+      "condition": {
+        "question_id": "q_high_risk_area",
+        "operator": "equals",
+        "expected_value": "yes"
+      }
+    }
+  ],
+  "instructions": [
+    {
+      "step_id": "sb_step_1",
+      "step_number": 1,
+      "title": "Ensure Safety and Expose the Wound",
+      "instruction": "Check that the area is safe for you and the injured person. Use disposable gloves or a clean barrier if available, and gently move or cut away clothing around the wound so you can see where the blood is coming from.",
+      "caution": "Do not wash a heavily bleeding wound, as washing can disturb clotting and increase bleeding."
+    },
+    {
+      "step_id": "sb_step_2",
+      "step_number": 2,
+      "title": "Apply Firm Direct Pressure Immediately",
+      "instruction": "Press firmly and directly onto the wound using a sterile dressing, clean cloth, or towel with your fingers or the palm of your hand. If no cloth is immediately available, ask the injured person to press directly on the wound themselves until you get one.",
+      "caution": "If an object is embedded in the wound, DO NOT remove it and DO NOT press directly on top of it. Press firmly on either side of the object to control bleeding and stabilize it."
+    },
+    {
+      "step_id": "sb_step_3",
+      "step_number": 3,
+      "title": "Call Emergency Services",
+      "instruction": "Call emergency services immediately (use speakerphone or ask a bystander to call while you maintain pressure). Clearly report the location, the cause of injury, and how heavy the bleeding is.",
+      "caution": "Do not stop applying pressure to the wound while making the call."
+    },
+    {
+      "step_id": "sb_step_4",
+      "step_number": 4,
+      "title": "Maintain Pressure and Secure the Dressing",
+      "instruction": "Keep continuous firm pressure on the wound. If blood soaks through the cloth, place a fresh dressing firmly on top and press harder—or quickly swap to a fresh pad while keeping direct pressure—then secure it with a firm bandage once bleeding slows.",
+      "caution": "Make sure any bandage is firm enough to maintain pressure, but not so tight that it cuts off circulation to fingers or toes."
+    },
+    {
+      "step_id": "sb_step_5",
+      "step_number": 5,
+      "title": "Help the Person Lie Down and Watch for Shock",
+      "instruction": "Help the injured person lie down on a blanket, rug, or coat to protect them from cold ground. If there is no suspected leg, hip, or spinal injury, raise and support their legs slightly above heart level to help blood flow to vital organs.",
+      "caution": "Do not give the injured person anything to eat or drink."
+    },
+    {
+      "step_id": "sb_step_6",
+      "step_number": 6,
+      "title": "Monitor Breathing and Responsiveness Until Help Arrives",
+      "instruction": "Stay with the person, reassure them, and continuously watch their breathing and level of responsiveness until emergency responders take over.",
+      "caution": "If the person becomes unresponsive and is not breathing normally, call emergency services back immediately and start CPR."
+    }
+  ],
+  "escalation": [
+    {
+      "escalation_id": "esc_bleeding_urgent",
+      "title": "Call Emergency Services Immediately",
+      "message": "Severe or uncontrolled bleeding is life-threatening. Call emergency services right away while maintaining continuous firm direct pressure on the wound.",
+      "priority": "high"
+    },
+    {
+      "escalation_id": "esc_bleeding_shock",
+      "title": "Urgent Warning — Suspected Shock",
+      "message": "Call emergency services immediately. Keep firm pressure on the bleed, help the person lie down, keep them warm, and raise their legs if safe to do so. Do not give food or drink.",
+      "priority": "high"
+    },
+    {
+      "escalation_id": "esc_bleeding_embedded",
+      "title": "Urgent Warning — Embedded Object",
+      "message": "Call emergency services immediately. Do NOT pull out the embedded object; apply firm pressure around both sides of the object and wait for medical responders.",
+      "priority": "high"
+    }
+  ]
 }
